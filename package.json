@@ -7,15 +7,23 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md}\"",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio",
+    "db:reset": "./scripts/reset-db.sh",
     "docker:up": "docker-compose up -d",
     "docker:down": "docker-compose down",
-    "test": "jest",
-    "test:watch": "jest --watch"
+    "docker:dev": "docker-compose -f docker-compose.dev.yml up -d",
+    "docker:build": "docker-compose build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:ui": "vitest --ui",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",
@@ -23,18 +31,24 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "zod": "^3.23.8",
-    "openai": "^4.68.4"
+    "openai": "^4.68.4",
+    "pino": "^9.5.0",
+    "pino-pretty": "^12.0.0"
   },
   "devDependencies": {
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitest/ui": "^2.1.8",
     "eslint": "^9",
     "eslint-config-next": "^15.0.3",
     "postcss": "^8",
+    "prettier": "^3.4.2",
     "prisma": "^5.22.0",
     "tailwindcss": "^3.4.1",
     "tsx": "^4.19.2",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^2.1.8",
+    "@vitest/coverage-v8": "^2.1.8"
   }
 }

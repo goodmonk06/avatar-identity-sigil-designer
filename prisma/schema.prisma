@@ -10,21 +10,29 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// Core design request
 model SigilDesignRequest {
   id          String   @id @default(cuid())
   memberId    String
   communityId String?
   requestedAt DateTime @default(now())
   contextJson Json     // User-provided context: name, values, preferences, etc.
+  status      String   @default("completed") // draft, generating, completed, failed
 
   // Relations
-  specs SigilDesignSpec[]
+  specs       SigilDesignSpec[]
+  iterations  DesignIteration[]
+  collections DesignCollectionItem[]
+  feedback    DesignFeedback[]
+  tags        DesignTagging[]
 
   @@index([memberId])
   @@index([communityId])
   @@index([requestedAt])
+  @@index([status])
 }
 
+// AI-generated specification
 model SigilDesignSpec {
   id                   String   @id @default(cuid())
   requestId            String
@@ -34,10 +42,166 @@ model SigilDesignSpec {
   descriptionMarkdown  String   @db.Text // Rich markdown description of the sigil
   aiMetadataJson       Json     // Metadata: model used, prompt, tokens, etc.
   createdAt            DateTime @default(now())
+  isLatest             Boolean  @default(true) // Track latest version
 
   // Relations
   request SigilDesignRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
 
   @@index([requestId])
   @@index([createdAt])
+  @@index([isLatest])
+}
+
+// Design iterations/versions
+model DesignIteration {
+  id              String   @id @default(cuid())
+  requestId       String
+  versionNumber   Int
+  parentId        String? // Reference to previous iteration
+  prompt          String   @db.Text // What changed in this iteration
+  motifsJson      Json
+  colorPaletteJson Json
+  styleKeywordsJson Json
+  descriptionMarkdown String @db.Text
+  aiMetadataJson  Json
+  createdAt       DateTime @default(now())
+  isSelected      Boolean  @default(false) // User's preferred version
+
+  // Relations
+  request SigilDesignRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  parent  DesignIteration? @relation("IterationHistory", fields: [parentId], references: [id])
+  children DesignIteration[] @relation("IterationHistory")
+
+  @@unique([requestId, versionNumber])
+  @@index([requestId])
+  @@index([createdAt])
+}
+
+// Reusable design templates
+model DesignTemplate {
+  id                   String   @id @default(cuid())
+  name                 String
+  description          String   @db.Text
+  creatorId            String   // Who created this template
+  communityId          String?  // Optional community association
+  category             String   // e.g. "professional", "artistic", "playful"
+  isPublic             Boolean  @default(false)
+  usageCount           Int      @default(0)
+
+  // Template structure
+  defaultMotifsJson    Json     // Suggested motifs
+  defaultColorsJson    Json     // Suggested color palettes
+  defaultStylesJson    Json     // Default style keywords
+  promptTemplate       String   @db.Text // Template for LLM prompt
+
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  // Relations
+  tags                 DesignTagging[]
+
+  @@index([creatorId])
+  @@index([communityId])
+  @@index([category])
+  @@index([isPublic])
+  @@index([usageCount])
+}
+
+// User feedback on designs
+model DesignFeedback {
+  id         String   @id @default(cuid())
+  requestId  String
+  userId     String
+  rating     Int?     // 1-5 stars
+  comment    String?  @db.Text
+  tags       String[] // ["needs-work", "love-it", "too-complex"]
+  isPublic   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  request SigilDesignRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([requestId])
+  @@index([userId])
+  @@index([rating])
+  @@index([createdAt])
+}
+
+// Collections for organizing designs
+model DesignCollection {
+  id          String   @id @default(cuid())
+  name        String
+  description String?  @db.Text
+  ownerId     String
+  communityId String?
+  isPublic    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  items DesignCollectionItem[]
+  tags  DesignTagging[]
+
+  @@index([ownerId])
+  @@index([communityId])
+  @@index([isPublic])
+}
+
+// Join table for collections and designs
+model DesignCollectionItem {
+  id           String   @id @default(cuid())
+  collectionId String
+  requestId    String
+  order        Int      @default(0)
+  addedAt      DateTime @default(now())
+
+  // Relations
+  collection DesignCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  request    SigilDesignRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@unique([collectionId, requestId])
+  @@index([collectionId])
+  @@index([requestId])
+}
+
+// Flexible tagging system
+model DesignTag {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  category    String?  // "style", "theme", "mood", "industry"
+  description String?
+  usageCount  Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  // Relations
+  taggings DesignTagging[]
+
+  @@index([name])
+  @@index([category])
+  @@index([usageCount])
+}
+
+// Polymorphic tagging (can tag requests, templates, or collections)
+model DesignTagging {
+  id           String   @id @default(cuid())
+  tagId        String
+
+  // Polymorphic relations (only one should be set)
+  requestId    String?
+  templateId   String?
+  collectionId String?
+
+  createdAt    DateTime @default(now())
+
+  // Relations
+  tag        DesignTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  request    SigilDesignRequest? @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  template   DesignTemplate? @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  collection DesignCollection? @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+
+  @@index([tagId])
+  @@index([requestId])
+  @@index([templateId])
+  @@index([collectionId])
 }
