@@ -1,0 +1,43 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model SigilDesignRequest {
+  id          String   @id @default(cuid())
+  memberId    String
+  communityId String?
+  requestedAt DateTime @default(now())
+  contextJson Json     // User-provided context: name, values, preferences, etc.
+
+  // Relations
+  specs SigilDesignSpec[]
+
+  @@index([memberId])
+  @@index([communityId])
+  @@index([requestedAt])
+}
+
+model SigilDesignSpec {
+  id                   String   @id @default(cuid())
+  requestId            String
+  motifsJson           Json     // Array of symbolic motifs: [{name, meaning, visualDescription}]
+  colorPaletteJson     Json     // Array of colors: [{hex, name, symbolism}]
+  styleKeywordsJson    Json     // Array of style descriptors: ["geometric", "organic", etc.]
+  descriptionMarkdown  String   @db.Text // Rich markdown description of the sigil
+  aiMetadataJson       Json     // Metadata: model used, prompt, tokens, etc.
+  createdAt            DateTime @default(now())
+
+  // Relations
+  request SigilDesignRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([requestId])
+  @@index([createdAt])
+}
